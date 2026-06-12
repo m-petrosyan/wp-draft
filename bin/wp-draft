@@ -1,0 +1,48 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Dotenv\Dotenv;
+use GuzzleHttp\Client;
+use WpDraft\WordPressClient;
+use WpDraft\WordPressException;
+
+require __DIR__.'/../vendor/autoload.php';
+
+if (is_file(__DIR__.'/../.env')) {
+    Dotenv::createImmutable(__DIR__.'/..')->safeLoad();
+}
+
+$baseUrl = $_ENV['WP_BASE_URL'] ?? $argv[1] ?? null;
+$username = $_ENV['WP_USERNAME'] ?? $argv[2] ?? null;
+$password = $_ENV['WP_PASSWORD'] ?? $argv[3] ?? null;
+
+if (!$baseUrl || !$username || !$password) {
+    fwrite(STDERR, "Использование: wp-draft <url> <username> <password>\n");
+    fwrite(STDERR, "Либо задайте WP_BASE_URL, WP_USERNAME, WP_PASSWORD в .env\n");
+    exit(2);
+}
+
+if (!filter_var($baseUrl, FILTER_VALIDATE_URL)) {
+    fwrite(STDERR, "Некорректный адрес: $baseUrl\n");
+    exit(2);
+}
+
+$client = new WordPressClient(
+    new Client(),
+    $baseUrl,
+    $username,
+    $password,
+    (float) ($_ENV['WP_HTTP_TIMEOUT'] ?? 10),
+    (float) ($_ENV['WP_HTTP_CONNECT_TIMEOUT'] ?? 5),
+);
+
+try {
+    $id = $client->createDraft('Test draft '.date('Y-m-d H:i:s'), 'Hello from API');
+} catch (WordPressException $e) {
+    fwrite(STDERR, $e->getMessage()."\n");
+    exit(1);
+}
+
+echo "Черновик создан, ID: $id\n";
